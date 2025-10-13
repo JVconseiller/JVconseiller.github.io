@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sistema de Dashboards - Versão Teste</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'Roboto', sans-serif;
+    background-color: #f4f7f6; color: #333;
+    overflow: hidden;
+  }
+
+  /* Tela de Login */
+  #login-container {
+    display: flex; justify-content: center; align-items: center;
+    height: 100vh; background: linear-gradient(135deg, #0c8762, #35c48b);
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+  }
+  .login-box {
+    background: white; padding: 2rem; border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+    width: 90%; max-width: 400px; text-align: center;
+  }
+  .login-box h2 { margin-bottom: 1.5rem; color: #0c8762; }
+  .login-box input {
+    width: 100%; padding: 12px; margin: 8px 0;
+    border-radius: 8px; border: 1px solid #ccc; font-size: 15px;
+  }
+  .login-box button {
+    width: 100%; padding: 12px; margin-top: 1rem;
+    background-color: #0c8762; color: white; border: none;
+    border-radius: 8px; cursor: pointer; transition: background .3s; font-weight: 500;
+  }
+  .login-box button:hover { background-color: #09955d; }
+  .error { color: #e74c3c; margin-top: 10px; }
+
+  /* Painel principal */
+  #dashboard { 
+    display: none; 
+    height: 100vh; 
+    flex-direction: column; 
+    position: relative;
+  }
+  .topbar {
+    background-color: #0c8762; color: white; padding: 15px 30px;
+    font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-buttons {
+    display: flex;
+    gap: 10px;
+  }
+  .topbar-btn {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    border-radius: 6px;
+    color: white;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .topbar-btn:hover {
+    background: rgba(255,255,255,0.3);
+  }
+  .main { flex: 1; display: flex; overflow: hidden; }
+  .sidebar {
+    background-color: #0c8762; color: white; width: 280px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    overflow: hidden;
+  }
+  .sidebar-tools {
+    display: flex; flex-direction: column; gap: 6px; padding: 0 4px;
+  }
+  .sidebar-tools input, .sidebar-tools select {
+    width: 100%; padding: 8px; border-radius: 8px; border: none;
+    outline: none; font-size: 14px;
+  }
+
+  .menu-list {
+    flex: 1; overflow-y: auto; background: rgba(255,255,255,0.08); border-radius: 8px;
+  }
+  .menu-item {
+    padding: 12px 14px; cursor: pointer; transition: background 0.2s;
+    display: flex; flex-direction: column; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .menu-item:hover, .menu-item.active { background-color: #35c48b; }
+  .menu-item-name { font-weight: 500; }
+  .menu-item-desc { font-size: 12px; opacity: 0.8; margin-top: 4px; }
+  
+  .paginator {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-wrap: wrap;
+  }
+  .paginator button {
+    background: #35c48b; color: #fff; border: none; border-radius: 8px; padding: 8px 10px; cursor: pointer;
+  }
+  .paginator button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .paginator .info { font-size: 12px; opacity: 0.9; }
+
+  .content { 
+    flex: 1; 
+    background-color: #f4f7f6; 
+    padding: 0; 
+    overflow: hidden; 
+    position: relative; 
+  }
+  iframe { 
+    width: 100%; 
+    height: 100%; 
+    border: none; 
+    display: block;
+  }
+  
+  /* Botões de ação */
+  .action-buttons { 
+    display: flex; 
+    gap: 8px; 
+    margin-top: 10px; 
+  }
+  .action-btn { 
+    flex: 1; 
+    padding: 8px; 
+    background: rgb(209, 180, 15); 
+    border: none; 
+    border-radius: 6px; 
+    color: white; 
+    cursor: pointer; 
+    font-size: 12px; 
+    transition:  0.3s;
+  }
+  .action-btn:hover { 
+    background: rgba(255,255,255,0.3); 
+  }
+
+  .delete-btn {
+    background: #e74c3c;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 11px;
+    margin-left: 8px;
+  }
+
+  .delete-btn:hover {
+    background: #c0392b;
+  }
+  
+  /* Modal */
+  .modal { 
+    display: none; 
+    position: fixed; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    background: rgba(0,0,0,0.5); 
+    z-index: 2000; 
+    justify-content: center; 
+    align-items: center;
+  }
+  .modal-content {
+    background: white; 
+    padding: 20px; 
+    border-radius: 12px; 
+    width: 90%; 
+    max-width: 500px;
+    max-height: 80vh; 
+    overflow-y: auto;
+  }
+  .modal h3 { 
+    margin-top: 0; 
+    color: #0c8762; 
+  }
+  .modal input, .modal textarea, .modal select {
+    width: 100%; 
+    padding: 10px; 
+    margin: 8px 0; 
+    border-radius: 6px; 
+    border: 1px solid #ccc;
+  }
+  .modal-buttons { 
+    display: flex; 
+    gap: 10px; 
+    justify-content: flex-end; 
+    margin-top: 15px; 
+  }
+  .modal-btn { 
+    padding: 8px 16px; 
+    border: none; 
+    border-radius: 6px; 
+    cursor: pointer; 
+    font-weight: 500; 
+    transition: 0.3s;
+  }
+  .modal-btn.primary { 
+    background: #0c8762; 
+    color: white; 
+  }
+  .modal-btn.secondary { 
+    background: #ccc; 
+    color: #333; 
+  }
+  .modal-btn.danger { 
+    background: #e74c3c; 
+    color: white; 
+  }
+  
+  /* Admin Panel */
+  .admin-panel { 
+    display: none; 
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: white;
+    z-index: 100;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .admin-header { 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    margin-bottom: 20px; 
+    border-bottom: 2px solid #0c8762;
+    padding-bottom: 15px;
+  }
+  .admin-section { 
+    margin-bottom: 30px; 
+  }
+  .admin-section h3 { 
+    color: #0c8762; 
+    border-bottom: 1px solid #eee; 
+    padding-bottom: 8px; 
+  }
+  .admin-list { 
+    background: #f9f9f9; 
+    border-radius: 8px; 
+    padding: 10px; 
+    max-height: 200px; 
+    overflow-y: auto;
+    margin-bottom: 15px;
+  }
+  .admin-item { 
+    padding: 10px; 
+    border-bottom: 1px solid #eee; 
+    display: flex; 
+    justify-content: space-between;
+    align-items: center;
+  }
+  .admin-item:last-child { 
+    border-bottom: none; 
+  }
+
+  .admin-item-actions {
+    display: flex;
+    gap: 5px;
+  }
+
+  .relations-list {
+    background: #f0f8ff;
+    border-radius: 6px;
+    padding: 10px;
+    margin-top: 10px;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  .relation-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px;
+    border-bottom: 1px solid #e0e0e0;
+  }
+
+  .relation-item:last-child {
+    border-bottom: none;
+  }
+
+  .logs-list {
+    background: #f9f9f9;
+    border-radius: 8px;
+    padding: 10px;
+    max-height: 300px;
+    overflow-y: auto;
+    margin-bottom: 15px;
+  }
+
+  .log-item {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+    font-size: 12px;
+  }
+
+  .log-item:last-child {
+    border-bottom: none;
+  }
+
+  .goto-container {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .goto-container input {
+    flex: 1;
+  }
+
+  .goto-container button {
+    white-space: nowrap;
+        flex: 1; 
+    padding: 8px; 
+    background:  #35c48b;
+    border: none; 
+    border-radius: 6px; 
+    color: white; 
+    cursor: pointer; 
+    font-size: 12px; 
+    transition:  0.3s;
+
+  }
+    .goto-container button:hover {
+   background:  #8ce2c0ce;
+    }
+
+  @media(max-width: 768px) {
+    .main { flex-direction: column; }
+    .sidebar { width: 100%; flex-direction: column; }
+    .menu-item { white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Tela de Login -->
+<div id="login-container">
+  <div class="login-box">
+    <h2>Sistema de Dashboards</h2>
+    <input type="text" id="username" placeholder="Usuário" value="admin" />
+    <input type="password" id="password" placeholder="Senha" />
+    <button onclick="login()">Entrar</button>
+    <div class="error" id="error-msg"></div>
+    <div style="margin-top: 15px; font-size: 12px; color: #666;">
+      <strong>Usuários de teste:</strong> admin, dr.silva, enf.maria, financeiro.juliana, ti.pedro
+    </div>
+  </div>
+</div>
+
+<!-- Painel Principal -->
+<div id="dashboard">
+  <div class="topbar">
+    <span>Sistema de Dashboards</span>
+    <div>
+      <span id="user-label" style="margin-right: 15px;"></span>
+      <div class="topbar-buttons">
+        <button class="topbar-btn" id="admin-btn" onclick="showAdminPanel()" style="display: none;">Admin</button>
+        <button class="topbar-btn" onclick="logout()">Sair</button>
+      </div>
+    </div>
+  </div>
+  <div class="main">
+
+
+    <div class="sidebar">
+      <div class="sidebar-tools" >
+        <input id="search" placeholder="Filtrar dashboards..." />
+        
+        <div class="action-buttons" id="admin-buttons" style="display: none;">
+          <button class="action-btn" onclick="showAdminPanel()">Admin</button>
+        </div>
+
+        <div class="paginator">
+          <button id="firstBtn">«</button>
+          <button id="prevBtn">‹</button>
+          <span class="info" id="pageInfo">Página 1/1 (0)</span>
+          <button id="nextBtn">›</button>
+          <button id="lastBtn">»</button>
+        </div>
+
+        <select id="pageSize">
+          <option value="10">10 por página</option>
+          <option value="20">20 por página</option>
+          <option value="50">50 por página</option>
+          <option value="100">100 por página</option>
+          <option value="ALL">Todos</option>
+        </select>
+
+        <div class="goto-container">
+          <input id="gotoPage" type="number" min="1" placeholder="Ir p/ pág." />
+          <button id="gotoBtn">Ir</button>
+        </div>
+      </div>
+      <div class="menu-list" id="menu"></div>
+    </div>
+
+
+    <div class="content">
+      <iframe id="report-frame" src="about:blank"></iframe>
+      <div id="admin-panel" class="admin-panel" style="display: none;">
+        <div class="admin-header">
+          <h2>Painel Administrativo - Versão Demo</h2>
+          <button class="topbar-btn" onclick="hideAdminPanel()">Voltar</button>
+        </div>
+        
+        <div class="admin-section">
+          <h3>Usuários</h3>
+          <div class="admin-list" id="users-list">
+            <div class="admin-item">
+              <div>admin - Administrador do Sistema (Admin)</div>
+            </div>
+            <div class="admin-item">
+              <div>dr.silva - Dr. João Silva</div>
+            </div>
+            <div class="admin-item">
+              <div>enf.maria - Maria Souza</div>
+            </div>
+            <div class="admin-item">
+              <div>financeiro.juliana - Juliana Alves</div>
+            </div>
+            <div class="admin-item">
+              <div>ti.pedro - Pedro Gomes</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="admin-section">
+          <h3>Perfis</h3>
+          <div class="admin-list" id="profiles-list">
+            <div class="admin-item">
+              <div>Administrativo (ADM)</div>
+            </div>
+            <div class="admin-item">
+              <div>Médico (MED)</div>
+            </div>
+            <div class="admin-item">
+              <div>Enfermagem (ENF)</div>
+            </div>
+            <div class="admin-item">
+              <div>Financeiro (FIN)</div>
+            </div>
+            <div class="admin-item">
+              <div>Técnico de TI (TEC)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Dashboards</h3>
+          <div class="admin-list" id="dashboards-list">
+            <div class="admin-item">
+              <div>Painel de Internações - Visão geral das internações</div>
+            </div>
+            <div class="admin-item">
+              <div>Painel Financeiro - Controle financeiro e faturamento</div>
+            </div>
+            <div class="admin-item">
+              <div>Painel de Produção Médica - Desempenho e indicadores médicos</div>
+            </div>
+            <div class="admin-item">
+              <div>Painel de RH - Gestão de recursos humanos</div>
+            </div>
+            <div class="admin-item">
+              <div>Painel de Tecnologia - Monitoramento de sistemas</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="admin-section">
+          <h3>Associações</h3>
+          <div style="margin-bottom: 15px;">
+            <h4>Associar Perfil a Usuário</h4>
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+              <select id="user-select" style="flex: 1;">
+                <option value="">Selecionar usuário</option>
+                <option value="admin">admin - Administrador do Sistema</option>
+                <option value="dr.silva">dr.silva - Dr. João Silva</option>
+                <option value="enf.maria">enf.maria - Maria Souza</option>
+                <option value="financeiro.juliana">financeiro.juliana - Juliana Alves</option>
+                <option value="ti.pedro">ti.pedro - Pedro Gomes</option>
+              </select>
+              <select id="profile-select" style="flex: 1;">
+                <option value="">Selecionar perfil</option>
+                <option value="1">Administrativo (ADM)</option>
+                <option value="2">Médico (MED)</option>
+                <option value="3">Enfermagem (ENF)</option>
+                <option value="4">Financeiro (FIN)</option>
+                <option value="5">Técnico de TI (TEC)</option>
+              </select>
+              <button class="action-btn" onclick="assignProfileToUser()">Associar</button>
+            </div>
+          </div>
+          <div>
+            <h4>Associar Dashboard a Perfil</h4>
+            <div style="display: flex; gap: 10px;">
+              <select id="dashboard-select" style="flex: 1;">
+                <option value="">Selecionar dashboard</option>
+                <option value="1">Painel de Internações</option>
+                <option value="2">Painel Financeiro</option>
+                <option value="3">Painel de Produção Médica</option>
+                <option value="4">Painel de RH</option>
+                <option value="5">Painel de Tecnologia</option>
+              </select>
+              <select id="profile-dash-select" style="flex: 1;">
+                <option value="">Selecionar perfil</option>
+                <option value="1">Administrativo (ADM)</option>
+                <option value="2">Médico (MED)</option>
+                <option value="3">Enfermagem (ENF)</option>
+                <option value="4">Financeiro (FIN)</option>
+                <option value="5">Técnico de TI (TEC)</option>
+              </select>
+              <button class="action-btn" onclick="assignDashboardToProfile()">Associar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção para visualizar e remover relacionamentos -->
+        <div class="admin-section">
+          <h3>Relacionamentos Existentes</h3>
+          <div class="admin-list">
+            <div style="margin-bottom: 15px;">
+              <h4>Usuários e seus Perfis</h4>
+              <div id="user-profiles-relations" class="relations-list">
+                <div class="relation-item">
+                  <div><strong>admin</strong>: <span>Administrativo (ADM) <button class="delete-btn">×</button></span> <span>Médico (MED) <button class="delete-btn">×</button></span> <span>Enfermagem (ENF) <button class="delete-btn">×</button></span> <span>Financeiro (FIN) <button class="delete-btn">×</button></span> <span>Técnico de TI (TEC) <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>dr.silva</strong>: <span>Médico (MED) <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>enf.maria</strong>: <span>Enfermagem (ENF) <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>financeiro.juliana</strong>: <span>Financeiro (FIN) <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>ti.pedro</strong>: <span>Técnico de TI (TEC) <button class="delete-btn">×</button></span></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h4>Perfis e seus Dashboards</h4>
+              <div id="profile-dashboards-relations" class="relations-list">
+                <div class="relation-item">
+                  <div><strong>Administrativo</strong>: <span>Painel Financeiro <button class="delete-btn">×</button></span> <span>Painel de RH <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>Médico</strong>: <span>Painel de Produção Médica <button class="delete-btn">×</button></span> <span>Painel de Internações <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>Enfermagem</strong>: <span>Painel de Internações <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>Financeiro</strong>: <span>Painel Financeiro <button class="delete-btn">×</button></span></div>
+                </div>
+                <div class="relation-item">
+                  <div><strong>Técnico de TI</strong>: <span>Painel de Tecnologia <button class="delete-btn">×</button></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção de Logs -->
+        <div class="admin-section">
+          <h3>Logs de Acesso</h3>
+          <button class="action-btn" onclick="loadLogs()">Carregar Logs</button>
+          <div class="logs-list" id="logs-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Variáveis globais
+let dashboards = [];
+let filtered = [];
+let currentPage = 1;
+let pageSize = 10;
+let activeIndexGlobal = null;
+let currentUser = null;
+let isAdmin = false;
+
+// Elementos DOM
+const menuEl = document.getElementById("menu");
+const pageInfoEl = document.getElementById("pageInfo");
+const firstBtn = document.getElementById("firstBtn");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const lastBtn = document.getElementById("lastBtn");
+const pageSizeEl = document.getElementById("pageSize");
+const searchEl = document.getElementById("search");
+const gotoPageEl = document.getElementById("gotoPage");
+const gotoBtn = document.getElementById("gotoBtn");
+const frame = document.getElementById("report-frame");
+const adminBtn = document.getElementById("admin-btn");
+const adminButtons = document.getElementById("admin-buttons");
+
+// Dados de teste
+const testData = {
+  "admin": {
+    is_admin: true,
+    dashboards: [
+      { id: 1, name: "Painel de Internações", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Visão geral das internações" },
+      { id: 2, name: "Painel Financeiro", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Controle financeiro e faturamento" },
+      { id: 3, name: "Painel de Produção Médica", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Desempenho e indicadores médicos" },
+      { id: 4, name: "Painel de RH", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Gestão de recursos humanos" },
+      { id: 5, name: "Painel de Tecnologia", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Monitoramento de sistemas" }
+    ]
+  },
+  "dr.silva": {
+    is_admin: false,
+    dashboards: [
+      { id: 1, name: "Painel de Internações", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Visão geral das internações" },
+      { id: 3, name: "Painel de Produção Médica", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWVscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Desempenho e indicadores médicos" }
+    ]
+  },
+  "enf.maria": {
+    is_admin: false,
+    dashboards: [
+      { id: 1, name: "Painel de Internações", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Visão geral das internações" }
+    ]
+  },
+  "financeiro.juliana": {
+    is_admin: false,
+    dashboards: [
+      { id: 2, name: "Painel Financeiro", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Controle financeiro e faturamento" }
+    ]
+  },
+  "ti.pedro": {
+    is_admin: false,
+    dashboards: [
+      { id: 5, name: "Painel de Tecnologia", url: "https://app.powerbi.com/reportEmbed?reportId=15abb0f1-568e-455c-a52e-153e80896a4d&autoAuth=true&ctid=e639878c-010f-442a-9926-86151f075ba0&config=eyJjbHVzdGVyVXJsIjoiaHR0cHM6Ly9XLUluZm8tMi1DcmVkZW50aWFscy1QeXRob24tQlItVXNlcnMud2luZG93cy5uZXQvIn0%3D", description: "Monitoramento de sistemas" }
+    ]
+  }
+};
+
+// ========== FUNÇÕES PRINCIPAIS ==========
+
+function login() {
+  const username = document.getElementById("username").value.trim();
+  const errorMsg = document.getElementById("error-msg");
+  errorMsg.textContent = "";
+
+  if (!username) {
+    errorMsg.textContent = "Informe o usuário.";
+    return;
+  }
+  
+  // Verifica se é um usuário de teste válido
+  if (!testData[username]) {
+    errorMsg.textContent = "Usuário não encontrado. Use: admin, dr.silva, enf.maria, financeiro.juliana ou ti.pedro";
+    return;
+  }
+
+  const userData = testData[username];
+  currentUser = username;
+  isAdmin = userData.is_admin || false;
+
+  // Troca para o dashboard
+  document.getElementById("login-container").style.display = "none";
+  document.getElementById("dashboard").style.display = "flex";
+  document.getElementById("user-label").textContent = username;
+
+  // Mostra botões de admin se for admin
+  if (isAdmin) {
+    adminBtn.style.display = 'block';
+    adminButtons.style.display = 'flex';
+  }
+
+  // Carrega dashboards e renderiza
+  setDashboards(userData.dashboards);
+}
+
+function logout() {
+  document.getElementById("dashboard").style.display = "none";
+  document.getElementById("login-container").style.display = "flex";
+  document.getElementById("password").value = "";
+  currentUser = null;
+  isAdmin = false;
+  dashboards = [];
+  adminBtn.style.display = 'none';
+  adminButtons.style.display = 'none';
+}
+
+function setDashboards(list) {
+  dashboards = Array.isArray(list) ? list : [];
+  applyFilter();
+}
+
+function applyFilter() {
+  const term = (searchEl.value || "").trim().toLowerCase();
+  filtered = term ? 
+    dashboards.filter(d => 
+      (d.name || "").toLowerCase().includes(term) || 
+      (d.description || "").toLowerCase().includes(term)
+    ) : 
+    [...dashboards];
+  
+  currentPage = 1;
+  activeIndexGlobal = filtered.length ? 0 : null;
+  renderPage();
+  
+  if (filtered.length > 0 && activeIndexGlobal === 0) {
+    loadDashboard(filtered[0]);
+  }
+}
+
+function getTotalPages() {
+  if (!filtered.length) return 1;
+  if (!isFinite(pageSize)) return 1;
+  return Math.max(1, Math.ceil(filtered.length / pageSize));
+}
+
+function renderPage() {
+  const totalPages = getTotalPages();
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  let start = 0, end = filtered.length;
+  if (isFinite(pageSize)) {
+    start = (currentPage - 1) * pageSize;
+    end = start + pageSize;
+  }
+
+  const pageItems = filtered.slice(start, end);
+
+  menuEl.innerHTML = "";
+  pageItems.forEach((dashboard, i) => {
+    const globalIndex = start + i;
+    const item = document.createElement("div");
+    item.className = "menu-item";
+    
+    item.innerHTML = `
+      <div class="menu-item-name">${dashboard.name || 'Sem nome'}</div>
+      <div class="menu-item-desc">${dashboard.description || ''}</div>
+    `;
+
+    if (activeIndexGlobal === globalIndex) item.classList.add("active");
+
+    item.onclick = () => {
+      document.querySelectorAll(".menu-item").forEach(m => m.classList.remove("active"));
+      item.classList.add("active");
+      activeIndexGlobal = globalIndex;
+      loadDashboard(dashboard);
+    };
+
+    menuEl.appendChild(item);
+  });
+
+  pageInfoEl.textContent = `Página ${currentPage}/${totalPages} (${filtered.length})`;
+
+  const singlePage = totalPages <= 1;
+  firstBtn.disabled = singlePage || currentPage <= 1;
+  prevBtn.disabled  = singlePage || currentPage <= 1;
+  nextBtn.disabled  = singlePage || currentPage >= totalPages;
+  lastBtn.disabled  = singlePage || currentPage >= totalPages;
+}
+
+function loadDashboard(dashboard) {
+  if (!dashboard || !dashboard.url) return;
+  
+  frame.src = dashboard.url;
+  logAccess(dashboard.id);
+}
+
+function logAccess(dashboardId) {
+  console.log(`Acesso registrado: ${currentUser} acessou dashboard ${dashboardId}`);
+}
+
+// ========== FUNÇÕES DE NAVEGAÇÃO ==========
+
+firstBtn.onclick = () => { currentPage = 1; renderPage(); };
+prevBtn.onclick  = () => { if (currentPage > 1) { currentPage--; renderPage(); } };
+nextBtn.onclick  = () => {
+  const totalPages = getTotalPages();
+  if (currentPage < totalPages) { currentPage++; renderPage(); }
+};
+lastBtn.onclick  = () => { currentPage = getTotalPages(); renderPage(); };
+
+pageSizeEl.onchange = () => {
+  const val = pageSizeEl.value;
+  pageSize = (val === "ALL") ? Infinity : parseInt(val, 10) || 10;
+  currentPage = 1;
+  renderPage();
+};
+
+gotoBtn.onclick = () => {
+  let p = parseInt(gotoPageEl.value, 10);
+  if (!isFinite(pageSize)) return;
+  const total = getTotalPages();
+  if (!p || p < 1) p = 1;
+  if (p > total) p = total;
+  currentPage = p;
+  renderPage();
+};
+
+searchEl.oninput = debounce(applyFilter, 200);
+
+function debounce(fn, delay) {
+  let t = null;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(null, args), delay);
+  };
+}
+
+// ========== FUNÇÕES ADMINISTRATIVAS ==========
+
+function showAdminPanel() {
+  if (!isAdmin) return;
+  
+  document.getElementById("admin-panel").style.display = "block";
+  frame.style.display = "none";
+}
+
+function hideAdminPanel() {
+  document.getElementById("admin-panel").style.display = "none";
+  frame.style.display = "block";
+}
+
+function assignProfileToUser() {
+  alert("Funcionalidade de demonstração - Em uma versão real, isso associaria um perfil a um usuário");
+}
+
+function assignDashboardToProfile() {
+  alert("Funcionalidade de demonstração - Em uma versão real, isso associaria um dashboard a um perfil");
+}
+
+function loadLogs() {
+  const logsList = document.getElementById('logs-list');
+  logsList.innerHTML = '';
+  
+  const logs = [
+    { timestamp: new Date().toISOString(), user: currentUser, event: "login", dashboard: "Sistema", extra: "count=" + dashboards.length },
+    { timestamp: new Date(Date.now() - 300000).toISOString(), user: "dr.silva", event: "open_dashboard", dashboard: "Painel de Produção Médica", extra: "allowed=true" },
+    { timestamp: new Date(Date.now() - 600000).toISOString(), user: "enf.maria", event: "open_dashboard", dashboard: "Painel de Internações", extra: "allowed=true" },
+    { timestamp: new Date(Date.now() - 900000).toISOString(), user: "financeiro.juliana", event: "login", dashboard: "Sistema", extra: "count=1" },
+    { timestamp: new Date(Date.now() - 1200000).toISOString(), user: "ti.pedro", event: "open_dashboard", dashboard: "Painel de Tecnologia", extra: "allowed=true" }
+  ];
+  
+  logs.forEach(log => {
+    const logItem = document.createElement('div');
+    logItem.className = 'log-item';
+    
+    const timestamp = new Date(log.timestamp).toLocaleString('pt-BR');
+    
+    logItem.innerHTML = `
+      <strong>${timestamp}</strong> - ${log.user} - ${log.event} - ${log.dashboard}
+      ${log.extra ? `<br><small>${log.extra}</small>` : ''}
+    `;
+    
+    logsList.appendChild(logItem);
+  });
+}
+
+// Enter para login
+document.getElementById("password").addEventListener("keypress", function(e) {
+  if (e.key === "Enter") {
+    login();
+  }
+});
+document.getElementById("username").addEventListener("keypress", function(e) {
+  if (e.key === "Enter") {
+    login();
+  }
+});
+
+// Inicialização
+document.addEventListener('DOMContentLoaded', function() {
+  // Foca no campo de usuário
+  document.getElementById("username").focus();
+});
+</script>
+
+</body>
+</html>
